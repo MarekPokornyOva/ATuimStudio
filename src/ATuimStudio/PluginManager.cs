@@ -18,6 +18,7 @@ namespace ATuimStudio
 			new ATuimStudio.Extensions.FindInFiles.Extension(),
 			new ATuimStudio.Extensions.OpenCode.Extension(),
 			new ATuimStudio.Extensions.Terminal.Extension(),
+			new ATuimStudio.Extensions.TextDiffView.Extension(),
 			];
 
 		internal static void Register(Action<IStyle> styleAppender)

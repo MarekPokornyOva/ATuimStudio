@@ -1,0 +1,18 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+			xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			xmlns:v="clr-namespace:ATuimStudio.Extensions.TextDiffView.Views"
+			mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			x:Class="ATuimStudio.Extensions.TextDiffView.Views.DocumentView"
+			xmlns:AvaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+			>
+	<AvaloniaEdit:TextEditor
+			x:Name="Editor"
+			Document="{Binding DocumentContent, RelativeSource={RelativeSource AncestorType=v:DocumentView}}"
+			IsReadOnly="{Binding IsReadOnly, RelativeSource={RelativeSource AncestorType=v:DocumentView}}"
+			ShowLineNumbers="True"
+			FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
+			/>
+
+</UserControl>
