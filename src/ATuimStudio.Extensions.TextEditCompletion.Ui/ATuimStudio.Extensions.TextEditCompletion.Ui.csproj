@@ -12,4 +12,10 @@
 		<ProjectReference Include="..\ATuimStudio.Extensions.TextEditCompletion\ATuimStudio.Extensions.TextEditCompletion.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<Reference Include="AvaloniaEdit">
+			<HintPath>..\AvaloniaEdit\AvaloniaEdit.dll</HintPath>
+		</Reference>
+	</ItemGroup>
+
 </Project>

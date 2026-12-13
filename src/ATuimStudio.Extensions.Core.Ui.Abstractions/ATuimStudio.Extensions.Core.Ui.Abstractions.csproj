@@ -8,8 +8,14 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Avalonia.AvaloniaEdit" />
+		<PackageReference Include="Avalonia" />
 		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Reference Include="AvaloniaEdit">
+			<HintPath>..\AvaloniaEdit\AvaloniaEdit.dll</HintPath>
+		</Reference>
 	</ItemGroup>
 
 </Project>

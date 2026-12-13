@@ -25,4 +25,10 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<Reference Include="AvaloniaEdit">
+			<HintPath>..\AvaloniaEdit\AvaloniaEdit.dll</HintPath>
+		</Reference>
+	</ItemGroup>
+
 </Project>

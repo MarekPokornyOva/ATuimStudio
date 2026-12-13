@@ -24,9 +24,20 @@
 		<PackageReference Include="Dock.Avalonia.Themes.Fluent" />
 		<PackageReference Include="Dock.Model.Avalonia" />
 		<PackageReference Include="Dock.Model.Mvvm" />
-		<PackageReference Include="Avalonia.AvaloniaEdit" />
-		<PackageReference Include="AvaloniaEdit.TextMate" />
+		<!--PackageReference Include="Avalonia.AvaloniaEdit" />
+		<PackageReference Include="AvaloniaEdit.TextMate" /-->
+		<PackageReference Include="TextMateSharp" />
+		<PackageReference Include="TextMateSharp.Grammars" />
 		<PackageReference Include="Microsoft.Extensions.ObjectPool" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Reference Include="AvaloniaEdit">
+			<HintPath>..\AvaloniaEdit\AvaloniaEdit.dll</HintPath>
+		</Reference>
+		<Reference Include="AvaloniaEdit.TextMate">
+			<HintPath>..\AvaloniaEdit\AvaloniaEdit.TextMate.dll</HintPath>
+		</Reference>
 	</ItemGroup>
 
 	<ItemGroup>
