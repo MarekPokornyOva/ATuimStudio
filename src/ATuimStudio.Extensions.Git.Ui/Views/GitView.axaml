@@ -1,13 +1,14 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
-			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 xmlns:vm="using:ATuimStudio.Extensions.Git"
-			 xmlns:ui="using:ATuimStudio.Extensions.Git"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-			 x:Class="ATuimStudio.Extensions.Git.GitView"
-			 x:DataType="vm:GitViewModel"
-			 x:Name="ThisControl"
+			xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			xmlns:vm="using:ATuimStudio.Extensions.Git"
+			xmlns:ui="using:ATuimStudio.Extensions.Git"
+			xmlns:common="using:ATuimStudio.Common.Ui"
+			mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			x:Class="ATuimStudio.Extensions.Git.GitView"
+			x:DataType="vm:GitViewModel"
+			x:Name="ThisControl"
 			>
 	<Design.DataContext>
 		<vm:GitViewModel />
@@ -55,6 +56,9 @@
 						<TreeView.DataTemplates>
 							<TreeDataTemplate DataType="vm:GitViewModel+StatusNode" ItemsSource="{Binding Children}">
 								<Grid ColumnDefinitions="*,Auto">
+									<Interaction.Behaviors>
+										<common:ControlDataContextDoubleClickBehavior Command="{Binding #ThisControl.DataContext.Staged_RowDoubleClickCommand}" />
+									</Interaction.Behaviors>
 									<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="{Binding Name}" Padding="0" Margin="0"/>
 										<StackPanel Orientation="Horizontal" IsVisible="{Binding !!Status}">
@@ -83,6 +87,9 @@
 				<TreeView.DataTemplates>
 					<TreeDataTemplate DataType="vm:GitViewModel+StatusNode" ItemsSource="{Binding Children}">
 						<Grid ColumnDefinitions="*,Auto">
+							<Interaction.Behaviors>
+								<common:ControlDataContextDoubleClickBehavior Command="{Binding #ThisControl.DataContext.Unstaged_RowDoubleClickCommand}" />
+							</Interaction.Behaviors>
 							<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
 								<TextBlock Text="{Binding Name}" Padding="0" Margin="0"/>
 								<StackPanel Orientation="Horizontal" IsVisible="{Binding !!Status}">

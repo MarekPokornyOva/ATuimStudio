@@ -1,6 +1,7 @@
 ﻿using ATuimStudio.Common;
 using ATuimStudio.Extensions.Core;
 using ATuimStudio.Extensions.Core.Ui;
+using ATuimStudio.Extensions.TextDiffView;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,10 +26,14 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 
 	readonly IDiskWatchService _diskWatchService;
 	readonly IDialogService _dialogService;
-	public GitViewModel(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IDiskWatchService diskWatchService, IUserOptionsManager userOptionsManager, IDialogService dialogService) : base(sourceRepositoryFactory, solutionService, userOptionsManager, true)
+	readonly ITextDiffView _textDiffView;
+	readonly IUiDocumentService _uiDocumentService;
+	public GitViewModel(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IDiskWatchService diskWatchService, IUserOptionsManager userOptionsManager, IDialogService dialogService, ITextDiffView textDiffView, IUiDocumentService uiDocumentService) : base(sourceRepositoryFactory, solutionService, userOptionsManager, true)
 	{
 		_diskWatchService = diskWatchService;
 		_dialogService = dialogService;
+		_textDiffView = textDiffView;
+		_uiDocumentService = uiDocumentService;
 		_diskWatchHandler = new DebouncingHandler(DiskContentChanged, 100).Handle;
 
 		PostInitialize();
@@ -225,5 +230,49 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 		}
 		sourceRepository = repoItem.Repository;
 		return true;
+	}
+
+	[RelayCommand]
+	void Staged_RowDoubleClick(StatusNode statusNode)
+		=> ShowChange(statusNode);
+
+	[RelayCommand]
+	void Unstaged_RowDoubleClick(StatusNode statusNode)
+		=> ShowChange(statusNode);
+
+	void ShowChange(StatusNode statusNode)
+	{
+		/*
+		Staged:
+		NewInIndex
+		ModifiedInIndex
+		DeletedFromIndex
+		*/
+
+		ISourceRepository repo = statusNode.Repository;
+		string fullPath = Path.Combine(repo.Path, statusNode.Path);
+
+		if (statusNode.Status == FileStatus.NewInWorkdir)
+		{
+			_uiDocumentService.SetActiveDocument(fullPath);
+			return;
+		}
+
+		Stream? headFileStream = repo.GetFileContent(repo.Head.Tip, statusNode.Path);
+		if (headFileStream == null)
+			return;
+		string headFileContent;
+		using (StreamReader reader = new StreamReader(headFileStream))
+			headFileContent = reader.ReadToEnd();
+
+		string currentContent;
+		if (statusNode.Status == FileStatus.DeletedFromWorkdir)
+			currentContent = "";
+		else if (statusNode.Status != FileStatus.ModifiedInWorkdir)
+			return;
+		else
+			currentContent = _solutionService.GetDocumentContent(fullPath) ?? File.ReadAllText(fullPath);
+
+		_textDiffView.ShowDiff(statusNode.Name, new TextInfo(headFileContent), new TextInfo(currentContent));
 	}
 }

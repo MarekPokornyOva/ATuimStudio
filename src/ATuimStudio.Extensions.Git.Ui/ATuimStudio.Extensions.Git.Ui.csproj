@@ -13,6 +13,7 @@
 		<ProjectReference Include="..\ATuimStudio.Extensions.Core.Ui.Abstractions\ATuimStudio.Extensions.Core.Ui.Abstractions.csproj" />
 		<ProjectReference Include="..\ATuimStudio.Extensions.Git.Abstractions\ATuimStudio.Extensions.Git.Abstractions.csproj" />
 		<ProjectReference Include="..\ATuimStudio.Extensions.Git\ATuimStudio.Extensions.Git.csproj" />
+		<ProjectReference Include="..\ATuimStudio.Extensions.TextDiffView.Abstractions\ATuimStudio.Extensions.TextDiffView.Abstractions.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -21,7 +22,6 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" />
 		<PackageReference Include="System.Reactive" />
 		<PackageReference Include="Xaml.Behaviors" />
-		<PackageReference Include="Xaml.Behaviors.Interactivity" />
 	</ItemGroup>
 
 </Project>

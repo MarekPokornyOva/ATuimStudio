@@ -2,6 +2,7 @@
 {
 	public interface ISourceRepository : IDisposable
 	{
+		string Path { get; }
 		bool IsRemoteAvailable { get; }
 		IBranch Head { get; }
 		IEnumerable<IBranch> GetBranches();
@@ -18,5 +19,7 @@
 		IMergeResult Pull();
 		IRebaseResult Rebase();
 		void Push();
+
+		Stream? GetFileContent(ICommit commit, string filepath);
 	}
 }

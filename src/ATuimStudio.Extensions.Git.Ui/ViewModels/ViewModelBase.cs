@@ -37,7 +37,7 @@ namespace ATuimStudio.Extensions.Git
 		protected readonly TRepoNode _allRepos;
 
 		protected readonly ISourceRepositoryFactory _sourceRepositoryFactory;
-		readonly ISolutionService _solutionService;
+		protected readonly ISolutionService _solutionService;
 		readonly IUserOptionsManager _userOptionsManager;
 		readonly bool _supportAllRepos;
 		public ViewModelBase(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IUserOptionsManager userOptionsManager, bool supportAllRepos) : this()

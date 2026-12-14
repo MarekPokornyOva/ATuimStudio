@@ -4,7 +4,7 @@ using LibGit2Sharp.Handlers;
 
 namespace ATuimStudio.Extensions.Git
 {
-	partial class GitSourceRepository : ISourceRepository
+	sealed class GitSourceRepository : ISourceRepository
 	{
 		readonly Repository _repo;
 		readonly ITimeProvider _timeProvider;
@@ -12,6 +12,7 @@ namespace ATuimStudio.Extensions.Git
 
 		public GitSourceRepository(string path, ITimeProvider timeProvider)
 		{
+			Path = path;
 			_repo = new Repository(path);
 			_timeProvider = timeProvider;
 		}
@@ -20,6 +21,8 @@ namespace ATuimStudio.Extensions.Git
 		{
 			_repo.Dispose();
 		}
+
+		public string Path { get; }
 
 		public IEnumerable<IBranch> GetBranches()
 			=> _repo.Branches
@@ -183,6 +186,16 @@ namespace ATuimStudio.Extensions.Git
 		}
 		#endregion remote
 
+		public Stream? GetFileContent(ICommit commit, string relativeFilepath)
+		{
+			if (commit is not CommitItem commitItem)
+				return null;
+			TreeEntry entry = commitItem.Raw[relativeFilepath.Replace('\\', '/')];
+			if (entry?.Target is not Blob committedBlob)
+				return null;
+			return committedBlob.GetContentStream();
+		}
+
 		#region interface implementations
 		sealed class Branch : IBranch
 		{
@@ -232,6 +245,8 @@ namespace ATuimStudio.Extensions.Git
 				_inner = inner;
 				_branch = branch;
 			}
+
+			internal LibGit2Sharp.Commit Raw => _inner;
 
 			internal static IEnumerable<ICommit> MapCollection(IEnumerable<Commit> commits, LibGit2Sharp.Branch branch)
 				=> commits.Select(x => new CommitItem(x, branch));
