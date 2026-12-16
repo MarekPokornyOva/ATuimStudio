@@ -242,37 +242,70 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 
 	void ShowChange(StatusNode statusNode)
 	{
-		/*
-		Staged:
-		NewInIndex
-		ModifiedInIndex
-		DeletedFromIndex
-		*/
-
 		ISourceRepository repo = statusNode.Repository;
-		string fullPath = Path.Combine(repo.Path, statusNode.Path);
+		string relativePath = statusNode.Path;
+		string fullPath = Path.Combine(repo.Path, relativePath);
+		FileStatus? itemFileStatus = statusNode.Status;
+		if (!itemFileStatus.HasValue)
+			return;
+		FileStatus fileStatus = itemFileStatus.Value & (FileStatus.NewInWorkdir | FileStatus.ModifiedInWorkdir | FileStatus.DeletedFromWorkdir | FileStatus.NewInIndex | FileStatus.ModifiedInIndex | FileStatus.DeletedFromIndex);
 
-		if (statusNode.Status == FileStatus.NewInWorkdir)
+		string GetWorktreeContent()
+			=> _solutionService.GetDocumentContent(fullPath) ?? File.ReadAllText(fullPath);
+		string? GetHeadContent()
 		{
+			Stream? headFileStream = repo.GetFileContent(repo.Head.Tip, relativePath);
+			if (headFileStream == null)
+				return null;
+			using (StreamReader reader = new StreamReader(headFileStream))
+				return reader.ReadToEnd();
+		}
+		string? GetIndexContent()
+		{
+			Stream? headFileStream = repo.GetIndexFileContent(relativePath);
+			if (headFileStream == null)
+				return null;
+			using (StreamReader reader = new StreamReader(headFileStream))
+				return reader.ReadToEnd();
+		}
+		(string? Left, string? Right) GetDiff(Func<string?>? leftReader, Func<string?>? rightReader)
+			=> (leftReader?.Invoke(), rightReader?.Invoke());
+
+		(string? Left, string? Right) diff = default;
+		if (fileStatus == FileStatus.NewInWorkdir)
+		{
+			// New, unstaged: absent from the index; present in the worktree.
+			//diff = GetDiff(null, GetWorktreeContent);
+
 			_uiDocumentService.SetActiveDocument(fullPath);
 			return;
 		}
+		else if (fileStatus == (FileStatus.NewInIndex | FileStatus.ModifiedInWorkdir))
+			// New, partially staged: index content compared with worktree content.
+			diff = GetDiff(GetIndexContent, GetWorktreeContent);
+		else if (fileStatus == FileStatus.NewInIndex)
+		{
+			// New, staged: absent from HEAD; present in the index.
+			//diff = GetDiff(null, GetIndexContent);
 
-		Stream? headFileStream = repo.GetFileContent(repo.Head.Tip, statusNode.Path);
-		if (headFileStream == null)
+			_uiDocumentService.SetActiveDocument(fullPath);
 			return;
-		string headFileContent;
-		using (StreamReader reader = new StreamReader(headFileStream))
-			headFileContent = reader.ReadToEnd();
+		}
+		else if (fileStatus == FileStatus.ModifiedInWorkdir)
+			// Tracked, modified only in the worktree.
+			diff = GetDiff(GetIndexContent, GetWorktreeContent);
+		else if (fileStatus == (FileStatus.ModifiedInIndex | FileStatus.ModifiedInWorkdir))
+			// Tracked, with staged and unstaged edits: compare index with worktree.
+			diff = GetDiff(GetIndexContent, GetWorktreeContent);
+		else if (fileStatus == FileStatus.ModifiedInIndex)
+			// Tracked, modified and staged: compare HEAD with index.
+			diff = GetDiff(GetHeadContent, GetIndexContent);
+		else if (fileStatus == FileStatus.DeletedFromWorkdir)
+			diff = GetDiff(GetHeadContent, null);
+		else if (fileStatus == FileStatus.DeletedFromIndex)
+			diff = GetDiff(GetIndexContent, null);
 
-		string currentContent;
-		if (statusNode.Status == FileStatus.DeletedFromWorkdir)
-			currentContent = "";
-		else if (statusNode.Status != FileStatus.ModifiedInWorkdir)
-			return;
-		else
-			currentContent = _solutionService.GetDocumentContent(fullPath) ?? File.ReadAllText(fullPath);
-
-		_textDiffView.ShowDiff(statusNode.Name, new TextInfo(headFileContent), new TextInfo(currentContent));
+		if (diff.Left != null || diff.Right != null)
+			_textDiffView.ShowDiff(statusNode.Name, new TextInfo(diff.Left ?? ""), new TextInfo(diff.Right ?? ""));
 	}
 }

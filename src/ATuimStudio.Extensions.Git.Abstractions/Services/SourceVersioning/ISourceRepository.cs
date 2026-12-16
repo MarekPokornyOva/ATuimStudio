@@ -21,5 +21,6 @@
 		void Push();
 
 		Stream? GetFileContent(ICommit commit, string filepath);
+		Stream? GetIndexFileContent(string filepath);
 	}
 }

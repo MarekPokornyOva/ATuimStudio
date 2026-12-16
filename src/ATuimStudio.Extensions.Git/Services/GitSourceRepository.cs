@@ -186,14 +186,23 @@ namespace ATuimStudio.Extensions.Git
 		}
 		#endregion remote
 
-		public Stream? GetFileContent(ICommit commit, string relativeFilepath)
+		public Stream? GetFileContent(ICommit commit, string filepath)
 		{
 			if (commit is not CommitItem commitItem)
 				return null;
-			TreeEntry entry = commitItem.Raw[relativeFilepath.Replace('\\', '/')];
+			TreeEntry? entry = commitItem.Raw[filepath.Replace('\\', '/')];
 			if (entry?.Target is not Blob committedBlob)
 				return null;
 			return committedBlob.GetContentStream();
+		}
+
+		public Stream? GetIndexFileContent(string filepath)
+		{
+			IndexEntry? entry = _repo.Index[filepath.Replace('\\', '/')];
+			if (entry == null)
+				return null;
+			Blob blob = _repo.Lookup<Blob>(entry.Id);
+			return blob.GetContentStream();
 		}
 
 		#region interface implementations
