@@ -27,7 +27,7 @@ namespace ATuimStudio.Extensions.Git
 		public IEnumerable<IBranch> GetBranches()
 			=> _repo.Branches
 				.Where(static x => !x.IsRemote || x.CanonicalName != $"refs/remotes/{x.RemoteName}/HEAD")
-				.Select(static x => new Branch(x));
+				.Select(x => new Branch(this, x));
 
 		public string GetCurrentBranch()
 			=> _repo.Head.FriendlyName;
@@ -40,7 +40,7 @@ namespace ATuimStudio.Extensions.Git
 			if (branch is not Branch b)
 				throw new InvalidOperationException("Invalid branch.");
 
-			return CommitItem.MapCollection(_repo.Commits.QueryBy(new CommitFilter
+			return CommitItem.MapCollection(this, _repo.Commits.QueryBy(new CommitFilter
 			{
 				SortBy = CommitSortStrategies.Topological,
 				IncludeReachableFrom = b.Inner
@@ -53,7 +53,7 @@ namespace ATuimStudio.Extensions.Git
 			get
 			{
 				if (_head == null || _head.Inner != _repo.Head)
-					_head = new Branch(_repo.Head);
+					_head = new Branch(this, _repo.Head);
 				return _head;
 			}
 		}
@@ -88,7 +88,7 @@ namespace ATuimStudio.Extensions.Git
 		public ICommit Commit(string message, bool amend)
 		{
 			LibGit2Sharp.Signature sig = CreateDefaultSignature();
-			return new CommitItem(_repo.Commit(message, sig, sig, new CommitOptions { AmendPreviousCommit = amend }), _repo.Head);
+			return new CommitItem(this, _repo.Commit(message, sig, sig, new CommitOptions { AmendPreviousCommit = amend }), _repo.Head);
 		}
 
 		readonly string[] _configUserParts = ["user", ""];
@@ -205,12 +205,28 @@ namespace ATuimStudio.Extensions.Git
 			return blob.GetContentStream();
 		}
 
+		public IReadOnlyList<ICommitDiffItem> GetCommitFiles(string sha)
+		{
+			Commit commit = _repo.Lookup<Commit>(sha);
+
+			using (TreeChanges treeChanges = _repo.Diff.Compare<TreeChanges>(commit.Parents.FirstOrDefault()?.Tree, commit.Tree))
+			{
+				ICommitDiffItem[] result = new ICommitDiffItem[treeChanges.Count];
+				int a = 0;
+				foreach (TreeEntryChanges item in treeChanges)
+					result[a++] = new CommitDiffItem((ChangeKind)item.Status, item.Path, item.OldPath);
+				return result;
+			}
+		}
+
 		#region interface implementations
 		sealed class Branch : IBranch
 		{
+			readonly ISourceRepository _repository;
 			readonly LibGit2Sharp.Branch _inner;
-			internal Branch(LibGit2Sharp.Branch inner)
+			internal Branch(ISourceRepository repository, LibGit2Sharp.Branch inner)
 			{
+				_repository = repository;
 				_inner = inner;
 			}
 
@@ -226,14 +242,14 @@ namespace ATuimStudio.Extensions.Git
 				if (!_remoteTaken)
 				{
 					LibGit2Sharp.Branch? remote = _inner.TrackedBranch;
-					_remote = remote == null ? null : remote == _inner ? this : new Branch(remote);
+					_remote = remote == null ? null : remote == _inner ? this : new Branch(_repository, remote);
 					_remoteTaken = true;
 				}
 				return _remote;
 			}
 
 			ICommit? _tip;
-			public ICommit Tip => _tip ??= new CommitItem(_inner.Tip, _inner);
+			public ICommit Tip => _tip ??= new CommitItem(_repository, _inner.Tip, _inner);
 
 			public bool Equals(IBranch? other)
 				=> other is Branch b && b._inner.CanonicalName.Equals(_inner.CanonicalName);
@@ -247,18 +263,22 @@ namespace ATuimStudio.Extensions.Git
 
 		sealed class CommitItem : ICommit
 		{
+			readonly ISourceRepository _repository;
 			readonly LibGit2Sharp.Commit _inner;
 			readonly LibGit2Sharp.Branch _branch;
-			internal CommitItem(LibGit2Sharp.Commit inner, LibGit2Sharp.Branch branch)
+			internal CommitItem(ISourceRepository repository, LibGit2Sharp.Commit inner, LibGit2Sharp.Branch branch)
 			{
+				_repository = repository;
 				_inner = inner;
 				_branch = branch;
 			}
 
+			public ISourceRepository Repository => _repository;
+
 			internal LibGit2Sharp.Commit Raw => _inner;
 
-			internal static IEnumerable<ICommit> MapCollection(IEnumerable<Commit> commits, LibGit2Sharp.Branch branch)
-				=> commits.Select(x => new CommitItem(x, branch));
+			internal static IEnumerable<ICommit> MapCollection(ISourceRepository repository, IEnumerable<Commit> commits, LibGit2Sharp.Branch branch)
+				=> commits.Select(x => new CommitItem(repository, x, branch));
 
 			public bool Equals(ICommit? other)
 				=> other is CommitItem c && EqualSha(c._inner.Sha, _inner.Sha);
@@ -284,7 +304,7 @@ namespace ATuimStudio.Extensions.Git
 			public bool IsHead => Equal(_branch.Tip, _inner);
 
 			IReadOnlyList<ICommit>? _parents;
-			public IReadOnlyList<ICommit> Parents => _parents ??= [.. MapCollection(_inner.Parents, _branch)];
+			public IReadOnlyList<ICommit> Parents => _parents ??= [.. MapCollection(_repository, _inner.Parents, _branch)];
 		}
 
 		sealed record Signature(string Name, string Email) : ISignature;
@@ -310,6 +330,8 @@ namespace ATuimStudio.Extensions.Git
 				_inner = inner;
 			}
 		}
+
+		sealed record CommitDiffItem(ChangeKind Change, string Path, string OldPath) : ICommitDiffItem;
 		#endregion interface implementations
 	}
 }

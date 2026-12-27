@@ -10,7 +10,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace ATuimStudio.Extensions.Git;
 
-public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeBase>
+public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 {
 	public ObservableCollection<StatusNode> StatusUnstaged { get; } = [];
 	public ObservableCollection<StatusNode> StatusStaged { get; } = [];
@@ -39,7 +39,7 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 		PostInitialize();
 	}
 
-	protected override void SelectedRepoChanged(ViewModelBase.RepoNodeBase? value)
+	protected override void SelectedRepoChanged(RepoNode? value)
 	{
 		RefreshStatus();
 		IsRemoteRepo = EnsureRepo(out ISourceRepository? repo) && repo.IsRemoteAvailable;
@@ -60,7 +60,7 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 	}
 
 	#region build structures
-	readonly static char[] _pathSeparators = ['/'];
+	internal readonly static char[] _pathSeparators = ['/'];
 	static (IEnumerable<StatusNode> unstaged, IEnumerable<StatusNode> staged) BuildStatusesStructure(IEnumerable<IFileStatus> statuses, ISourceRepository repository)
 	{
 		IFileStatus[] fileStatuses = [.. statuses.Where(FilterFileStatus)];
@@ -253,13 +253,7 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 		string GetWorktreeContent()
 			=> _solutionService.GetDocumentContent(fullPath) ?? File.ReadAllText(fullPath);
 		string? GetHeadContent()
-		{
-			Stream? headFileStream = repo.GetFileContent(repo.Head.Tip, relativePath);
-			if (headFileStream == null)
-				return null;
-			using (StreamReader reader = new StreamReader(headFileStream))
-				return reader.ReadToEnd();
-		}
+			=> repo.GetFileText(repo.Head.Tip, relativePath);
 		string? GetIndexContent()
 		{
 			Stream? headFileStream = repo.GetIndexFileContent(relativePath);

@@ -22,5 +22,18 @@
 
 		Stream? GetFileContent(ICommit commit, string filepath);
 		Stream? GetIndexFileContent(string filepath);
+		IReadOnlyList<ICommitDiffItem> GetCommitFiles(string sha);
+	}
+
+	public static class SourceRepositoryExtensions
+	{
+		public static string? GetFileText(this ISourceRepository repo, ICommit commit, string filepath)
+		{
+			Stream? stream = repo.GetFileContent(commit, filepath);
+			if (stream == null)
+				return null;
+			using (StreamReader reader = new StreamReader(stream))
+				return reader.ReadToEnd();
+		}
 	}
 }

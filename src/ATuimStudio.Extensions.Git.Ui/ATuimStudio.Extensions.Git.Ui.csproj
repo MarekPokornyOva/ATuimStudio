@@ -24,4 +24,10 @@
 		<PackageReference Include="Xaml.Behaviors" />
 	</ItemGroup>
 
+	<ItemGroup>
+	  <Compile Update="Views\CommitDetailView.axaml.cs">
+	    <DependentUpon>CommitDetailView.axaml</DependentUpon>
+	  </Compile>
+	</ItemGroup>
+
 </Project>

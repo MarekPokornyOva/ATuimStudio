@@ -2,8 +2,13 @@
 {
 	public interface ITextDiffView
 	{
-		void ShowDiff(string windowTitle, TextInfo left, TextInfo right);
+		ITextDiffViewHandle ShowDiff(string windowTitle, TextInfo left, TextInfo right);
 	}
 
 	public record TextInfo(string Text);
+
+	public interface ITextDiffViewHandle
+	{
+		void Change(TextInfo left, TextInfo right);
+	}
 }

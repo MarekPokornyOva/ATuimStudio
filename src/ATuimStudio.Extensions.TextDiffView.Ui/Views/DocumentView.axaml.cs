@@ -76,8 +76,8 @@ public partial class DocumentView : UserControl
 		// X positions from GetVisualPosition (relative to content area) map
 		// correctly to the TextView's drawing context (relative to control edge).
 		double marginWidth = 0;
-		foreach (var margin in editor.TextArea.LeftMargins)
-			marginWidth += margin.Bounds.Width;
+		/*foreach (var margin in editor.TextArea.LeftMargins)
+			marginWidth += margin.Bounds.Width;*/
 
 		// Remove any previously added diff renderer.
 		var existing = textView.BackgroundRenderers.OfType<DiffBackgroundRenderer>().FirstOrDefault();

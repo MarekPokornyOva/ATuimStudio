@@ -1,6 +1,8 @@
 ﻿using ATuimStudio.Extensions.Core;
+using ATuimStudio.Extensions.Core.Ui;
 using ATuimStudio.Extensions.Git.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using System.Diagnostics.CodeAnalysis;
 
 namespace ATuimStudio.Extensions.Git
@@ -15,8 +17,12 @@ namespace ATuimStudio.Extensions.Git
 		[ObservableProperty]
 		public partial CommitGraphData? CommitGraph { get; private set; }
 
-		public GitRepositoryViewModel(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IUserOptionsManager userOptionsManager) : base(sourceRepositoryFactory, solutionService, userOptionsManager, false)
+		readonly IUiWindowService _uiWindowService;
+		readonly IPub<IGitCommitForDetailRequest> _pubGitCommitForDetailRequest;
+		public GitRepositoryViewModel(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IUserOptionsManager userOptionsManager, IUiWindowService uiWindowService, IPub<IGitCommitForDetailRequest> pubGitCommitForDetailRequest) : base(sourceRepositoryFactory, solutionService, userOptionsManager, false)
 		{
+			_uiWindowService = uiWindowService;
+			_pubGitCommitForDetailRequest = pubGitCommitForDetailRequest;
 			PostInitialize();
 		}
 
@@ -78,6 +84,13 @@ namespace ATuimStudio.Extensions.Git
 			SelectedBranch = branchToSelect;
 		}
 
+		[RelayCommand]
+		void Commit_RowDoubleClick(ICommit commit)
+		{
+			_uiWindowService.OpenPane(Extension.TypeCommitDetail, WellKnownLayoutConstants.IdMainNavigation, Extension.IdCommitDetail, "Commit detail")
+				?.ContinueWith(_ => _pubGitCommitForDetailRequest.Raise(new GitCommitForDetailRequest(commit)));
+		}
+
 		class CommitComparer : IEqualityComparer<ICommit>
 		{
 			internal static CommitComparer Instance { get; } = new CommitComparer();
@@ -91,5 +104,7 @@ namespace ATuimStudio.Extensions.Git
 			public int GetHashCode([DisallowNull] ICommit obj)
 				=> obj.Sha.GetHashCode();
 		}
+
+		record GitCommitForDetailRequest(ICommit Commit) : IGitCommitForDetailRequest;
 	}
 }

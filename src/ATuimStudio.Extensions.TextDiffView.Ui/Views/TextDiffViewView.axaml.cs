@@ -8,7 +8,7 @@ using System.Collections.Frozen;
 
 namespace ATuimStudio.Extensions.TextDiffView.Views;
 
-public partial class TextDiffViewView : UserControl
+public partial class TextDiffViewView : UserControl, ITextDiffViewHandle
 {
 	private static readonly IBrush RowDeleted = new SolidColorBrush(Color.FromRgb(0x2D, 0, 0));
 	private static readonly IBrush SpanDeleted = new SolidColorBrush(Color.FromRgb(0x52, 0x1D, 0x1D));
@@ -21,6 +21,19 @@ public partial class TextDiffViewView : UserControl
 	}
 
 	public TextDiffViewView(TextInfo left, TextInfo right) : this()
+	{
+		static void SyncScroll(TextEditor source, TextEditor target)
+		{
+			target.ScrollToVerticalOffset(source.TextArea.TextView.ScrollOffset.Y);
+			target.ScrollToHorizontalOffset(source.TextArea.TextView.ScrollOffset.X);
+		}
+		LeftDocument.Editor.TextArea.TextView.ScrollOffsetChanged += (s, e) => SyncScroll(LeftDocument.Editor, RightDocument.Editor);
+		RightDocument.Editor.TextArea.TextView.ScrollOffsetChanged += (s, e) => SyncScroll(RightDocument.Editor, LeftDocument.Editor);
+
+		Change(left, right);
+	}
+
+	public void Change(TextInfo left, TextInfo right)
 	{
 		string textLeft = left.Text;
 		string textRight = right.Text;
@@ -37,14 +50,6 @@ public partial class TextDiffViewView : UserControl
 
 		LeftDocument.ApplyDiffHighlighting(diff.OldText, RowDeleted, SpanDeleted, RowDeleted, SpanDeleted);
 		RightDocument.ApplyDiffHighlighting(diff.NewText, RowInserted, SpanInserted, RowInserted, SpanInserted);
-
-		static void SyncScroll(TextEditor source, TextEditor target)
-		{
-			target.ScrollToVerticalOffset(source.TextArea.TextView.ScrollOffset.Y);
-			target.ScrollToHorizontalOffset(source.TextArea.TextView.ScrollOffset.X);
-		}
-		LeftDocument.Editor.TextArea.TextView.ScrollOffsetChanged += (s, e) => SyncScroll(LeftDocument.Editor, RightDocument.Editor);
-		RightDocument.Editor.TextArea.TextView.ScrollOffsetChanged += (s, e) => SyncScroll(RightDocument.Editor, LeftDocument.Editor);
 	}
 
 	static FrozenDictionary<int, int> PrepareShifts(DiffPaneModel diffModel)
