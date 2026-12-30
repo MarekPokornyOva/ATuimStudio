@@ -29,6 +29,10 @@ namespace ATuimStudio.Extensions.Git
 				.Where(static x => !x.IsRemote || x.CanonicalName != $"refs/remotes/{x.RemoteName}/HEAD")
 				.Select(x => new Branch(this, x));
 
+		public IEnumerable<IStash> GetStashes()
+			=> _repo.Stashes
+				.Select(static x => new StashItem(x));
+
 		public string GetCurrentBranch()
 			=> _repo.Head.FriendlyName;
 
@@ -43,8 +47,8 @@ namespace ATuimStudio.Extensions.Git
 			return CommitItem.MapCollection(this, _repo.Commits.QueryBy(new CommitFilter
 			{
 				SortBy = CommitSortStrategies.Topological,
-				IncludeReachableFrom = b.Inner
-			}), b.Inner);
+				IncludeReachableFrom = b.Raw
+			}), b.Raw);
 		}
 
 		Branch? _head;
@@ -52,7 +56,7 @@ namespace ATuimStudio.Extensions.Git
 		{
 			get
 			{
-				if (_head == null || _head.Inner != _repo.Head)
+				if (_head == null || _head.Raw != _repo.Head)
 					_head = new Branch(this, _repo.Head);
 				return _head;
 			}
@@ -64,7 +68,7 @@ namespace ATuimStudio.Extensions.Git
 				throw new InvalidOperationException("Invalid implementation.");
 			try
 			{
-				Commands.Checkout(_repo, b.Inner);
+				Commands.Checkout(_repo, b.Raw);
 			}
 			catch (CheckoutConflictException)
 			{
@@ -91,8 +95,14 @@ namespace ATuimStudio.Extensions.Git
 			return new CommitItem(this, _repo.Commit(message, sig, sig, new CommitOptions { AmendPreviousCommit = amend }), _repo.Head);
 		}
 
+		public IStash Stash(string commitMessage)
+		{
+			LibGit2Sharp.Signature sig = CreateDefaultSignature();
+			return new StashItem(_repo.Stashes.Add(sig, commitMessage, StashModifiers.IncludeUntracked));
+		}
+
 		readonly string[] _configUserParts = ["user", ""];
-		(string name, string email) GetDefaultIdetity()
+		(string name, string email) GetDefaultIdentity()
 		{
 			string[] parts = _configUserParts;
 			parts[1] = "name";
@@ -104,13 +114,13 @@ namespace ATuimStudio.Extensions.Git
 
 		LibGit2Sharp.Signature CreateDefaultSignature()
 		{
-			(string name, string email) = GetDefaultIdetity();
+			(string name, string email) = GetDefaultIdentity();
 			return new LibGit2Sharp.Signature(name, email, _timeProvider.UtcNow);
 		}
 
 		LibGit2Sharp.Identity CreateDefaultIdentity()
 		{
-			(string name, string email) = GetDefaultIdetity();
+			(string name, string email) = GetDefaultIdentity();
 			return new LibGit2Sharp.Identity(name, email);
 		}
 
@@ -223,17 +233,17 @@ namespace ATuimStudio.Extensions.Git
 		sealed class Branch : IBranch
 		{
 			readonly ISourceRepository _repository;
-			readonly LibGit2Sharp.Branch _inner;
-			internal Branch(ISourceRepository repository, LibGit2Sharp.Branch inner)
+			readonly LibGit2Sharp.Branch _raw;
+			internal Branch(ISourceRepository repository, LibGit2Sharp.Branch raw)
 			{
 				_repository = repository;
-				_inner = inner;
+				_raw = raw;
 			}
 
-			internal LibGit2Sharp.Branch Inner => _inner;
+			internal LibGit2Sharp.Branch Raw => _raw;
 
-			public string Name => _inner.FriendlyName;
-			public bool IsRemote => _inner.IsRemote;
+			public string Name => _raw.FriendlyName;
+			public bool IsRemote => _raw.IsRemote;
 
 			bool _remoteTaken;
 			IBranch? _remote;
@@ -241,70 +251,70 @@ namespace ATuimStudio.Extensions.Git
 			{
 				if (!_remoteTaken)
 				{
-					LibGit2Sharp.Branch? remote = _inner.TrackedBranch;
-					_remote = remote == null ? null : remote == _inner ? this : new Branch(_repository, remote);
+					LibGit2Sharp.Branch? remote = _raw.TrackedBranch;
+					_remote = remote == null ? null : remote == _raw ? this : new Branch(_repository, remote);
 					_remoteTaken = true;
 				}
 				return _remote;
 			}
 
 			ICommit? _tip;
-			public ICommit Tip => _tip ??= new CommitItem(_repository, _inner.Tip, _inner);
+			public ICommit Tip => _tip ??= new CommitItem(_repository, _raw.Tip, _raw);
 
 			public bool Equals(IBranch? other)
-				=> other is Branch b && b._inner.CanonicalName.Equals(_inner.CanonicalName);
+				=> other is Branch b && b._raw.CanonicalName.Equals(_raw.CanonicalName);
 
 			public override bool Equals(object? obj)
 				=> Equals(obj as IBranch);
 
 			public override int GetHashCode()
-				=> _inner.GetHashCode();
+				=> _raw.GetHashCode();
 		}
 
 		sealed class CommitItem : ICommit
 		{
 			readonly ISourceRepository _repository;
-			readonly LibGit2Sharp.Commit _inner;
+			readonly LibGit2Sharp.Commit _raw;
 			readonly LibGit2Sharp.Branch _branch;
-			internal CommitItem(ISourceRepository repository, LibGit2Sharp.Commit inner, LibGit2Sharp.Branch branch)
+			internal CommitItem(ISourceRepository repository, LibGit2Sharp.Commit raw, LibGit2Sharp.Branch branch)
 			{
 				_repository = repository;
-				_inner = inner;
+				_raw = raw;
 				_branch = branch;
 			}
 
 			public ISourceRepository Repository => _repository;
 
-			internal LibGit2Sharp.Commit Raw => _inner;
+			internal LibGit2Sharp.Commit Raw => _raw;
 
 			internal static IEnumerable<ICommit> MapCollection(ISourceRepository repository, IEnumerable<Commit> commits, LibGit2Sharp.Branch branch)
 				=> commits.Select(x => new CommitItem(repository, x, branch));
 
 			public bool Equals(ICommit? other)
-				=> other is CommitItem c && EqualSha(c._inner.Sha, _inner.Sha);
+				=> other is CommitItem c && EqualSha(c._raw.Sha, _raw.Sha);
 
 			private static bool Equal(LibGit2Sharp.Commit? x, LibGit2Sharp.Commit? y)
 				=> EqualSha(x?.Sha, y?.Sha);
 
-			private static bool EqualSha(string? x, string? y)
+			internal static bool EqualSha(string? x, string? y)
 				=> x.EqualsOrdinal(y);
 
 			public override bool Equals(object? obj)
 				=> Equals(obj as ICommit);
 
 			public override int GetHashCode()
-				=> _inner.GetHashCode();
+				=> _raw.GetHashCode();
 
-			public string Sha => _inner.Sha;
-			public string Message => _inner.Message;
-			public DateTimeOffset When => _inner.Committer.When;
+			public string Sha => _raw.Sha;
+			public string Message => _raw.Message;
+			public DateTimeOffset When => _raw.Committer.When;
 			ISignature? _author;
-			public ISignature Author => _author ??= new Signature(_inner.Author.Name, _inner.Author.Email);
+			public ISignature Author => _author ??= new Signature(_raw.Author.Name, _raw.Author.Email);
 
-			public bool IsHead => Equal(_branch.Tip, _inner);
+			public bool IsHead => Equal(_branch.Tip, _raw);
 
 			IReadOnlyList<ICommit>? _parents;
-			public IReadOnlyList<ICommit> Parents => _parents ??= [.. MapCollection(_repository, _inner.Parents, _branch)];
+			public IReadOnlyList<ICommit> Parents => _parents ??= [.. MapCollection(_repository, _raw.Parents, _branch)];
 		}
 
 		sealed record Signature(string Name, string Email) : ISignature;
@@ -313,25 +323,41 @@ namespace ATuimStudio.Extensions.Git
 
 		sealed class MergeResult : IMergeResult
 		{
-			readonly LibGit2Sharp.MergeResult _inner;
-			internal MergeResult(LibGit2Sharp.MergeResult inner)
+			readonly LibGit2Sharp.MergeResult _raw;
+			internal MergeResult(LibGit2Sharp.MergeResult raw)
 			{
-				_inner = inner;
+				_raw = raw;
 			}
 
-			public MergeStatus Status => (MergeStatus)_inner.Status;
+			public MergeStatus Status => (MergeStatus)_raw.Status;
 		}
 
 		sealed class RebaseResult : IRebaseResult
 		{
-			readonly LibGit2Sharp.RebaseResult _inner;
-			internal RebaseResult(LibGit2Sharp.RebaseResult inner)
+			readonly LibGit2Sharp.RebaseResult _raw;
+			internal RebaseResult(LibGit2Sharp.RebaseResult raw)
 			{
-				_inner = inner;
+				_raw = raw;
 			}
 		}
 
 		sealed record CommitDiffItem(ChangeKind Change, string Path, string OldPath) : ICommitDiffItem;
+
+		sealed class StashItem : IStash
+		{
+			readonly Stash _raw;
+			public StashItem(Stash raw)
+			{
+				_raw = raw;
+			}
+
+			public string Name => _raw.FriendlyName;
+
+			public string Message => _raw.WorkTree.MessageShort;
+
+			public bool Equals(IStash? other)
+				=> other is StashItem s && CommitItem.EqualSha(_raw.WorkTree.Sha, s._raw.WorkTree.Sha);
+		}
 		#endregion interface implementations
 	}
 }

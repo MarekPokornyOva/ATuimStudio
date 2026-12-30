@@ -5,21 +5,26 @@
 			xmlns:vm="using:ATuimStudio.Extensions.Git"
 			xmlns:ui="using:ATuimStudio.Extensions.Git"
 			xmlns:common="using:ATuimStudio.Common.Ui"
+			xmlns:conv="using:ATuimStudio"
 			mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 			x:Class="ATuimStudio.Extensions.Git.GitView"
 			x:DataType="vm:GitViewModel"
 			x:Name="ThisControl"
 			>
+	<UserControl.Resources>
+		<conv:BoolToStringConverter x:Key="ChangesCollapsedConverter" TrueValue="+" FalseValue="-"/>
+	</UserControl.Resources>
+
 	<Design.DataContext>
 		<vm:GitViewModel />
 	</Design.DataContext>
 
 	<Grid>
-		<Grid RowDefinitions="Auto,*" IsVisible="{Binding Repos.Count}">
-			<StackPanel Grid.Row="0">
-				<ui:ReposAndBranchesView />
-				
-				<StackPanel IsVisible="{Binding !!SelectedRepo.Path}">
+		<Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding Repos.Count}">
+			<ui:ReposAndBranchesView Grid.Row="0"/>
+
+			<Border Grid.Row="1" IsVisible="{Binding !!SelectedRepo.Path}" BorderBrush="White" BorderThickness="2">
+				<StackPanel>
 					<StackPanel Orientation="Horizontal">
 						<Button Command="{Binding CheckoutCommand}" IsEnabled="{Binding #ThisControl.DataContext.IsRemoteRepo}">Checkout</Button>
 						<Button Command="{Binding FetchCommand}" IsEnabled="{Binding #ThisControl.DataContext.IsRemoteRepo}">Fetch</Button>
@@ -34,20 +39,64 @@
 					<StackPanel Orientation="Horizontal">
 						<Button Content="Commit all" Command="{Binding CommitAllCommand}" IsEnabled="{Binding !StatusStaged.Count}"/>
 						<Button Content="Commit staged" Command="{Binding CommitStagedCommand}" IsEnabled="{Binding StatusStaged.Count}"/>
-						<!--Button Content="Stash" IsEnabled="False"/-->
+						<Button Content="Stash" Command="{Binding StashAllCommand}"/>
 					</StackPanel>
 				</StackPanel>
+			</Border>
 
-				<StackPanel IsVisible="{Binding StatusStaged.Count}">
-					<Grid ColumnDefinitions="*,Auto">
-						<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-							<TextBlock Text="Staged:"/>
-						</StackPanel>
-						<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0 0 5 0">
-							<Button ToolTip.Tip="Unstage all" Command="{Binding UnstageAllCommand}">-</Button>
-						</StackPanel>
+			<ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+				<StackPanel>
+					<Grid IsVisible="{Binding StatusStaged.Count}" RowDefinitions="Auto,*">
+						<Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+							<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+								<TextBlock Text="{Binding StagedCollapsed, Converter={StaticResource ChangesCollapsedConverter}}" Margin="0 0 5 0" IsHitTestVisible="True">
+									<Interaction.Behaviors>
+										<common:ControlDataContextClickBehavior Command="{Binding StagedCollapseCommand}"/>
+									</Interaction.Behaviors>
+								</TextBlock>
+								<TextBlock Text="Staged:"/>
+							</StackPanel>
+							<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0 0 5 0">
+								<Button ToolTip.Tip="Unstage all" Command="{Binding UnstageAllCommand}">-</Button>
+							</StackPanel>
+						</Grid>
+						<TreeView Grid.Row="1" ItemsSource="{Binding StatusStaged}" BorderBrush="White" BorderThickness="2" IsVisible="{Binding !StagedCollapsed}">
+							<TreeView.Styles>
+								<Style Selector="TreeViewItem">
+									<Setter Property="IsExpanded" Value="{Binding IsExpanded}" x:DataType="vm:GitViewModel+StatusNode"/>
+								</Style>
+							</TreeView.Styles>
+							<TreeView.DataTemplates>
+								<TreeDataTemplate DataType="vm:GitViewModel+StatusNode" ItemsSource="{Binding Children}">
+									<Grid ColumnDefinitions="*,Auto">
+										<Interaction.Behaviors>
+											<common:ControlDataContextDoubleClickBehavior Command="{Binding #ThisControl.DataContext.Staged_RowDoubleClickCommand}" />
+										</Interaction.Behaviors>
+										<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+											<TextBlock Text="{Binding Name}" Padding="0" Margin="0"/>
+											<StackPanel Orientation="Horizontal" IsVisible="{Binding !!Status}">
+												<TextBlock Text=" - " Padding="0" Margin="0"/>
+												<TextBlock Text="{Binding Status}" Padding="0" Margin="0"/>
+											</StackPanel>
+										</StackPanel>
+										<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0 0 5 0">
+											<Button ToolTip.Tip="Unstage" Command="{Binding #ThisControl.DataContext.UnstageCommand}" CommandParameter="{Binding}">-</Button>
+										</StackPanel>
+									</Grid>
+								</TreeDataTemplate>
+							</TreeView.DataTemplates>
+						</TreeView>
 					</Grid>
-					<TreeView ItemsSource="{Binding StatusStaged}" BorderBrush="White" BorderThickness="2">
+
+					<StackPanel Orientation="Horizontal">
+						<TextBlock Text="{Binding ChangesCollapsed, Converter={StaticResource ChangesCollapsedConverter}}" Margin="0 0 5 0" IsHitTestVisible="True">
+							<Interaction.Behaviors>
+								<common:ControlDataContextClickBehavior Command="{Binding ChangesCollapseCommand}"/>
+							</Interaction.Behaviors>
+						</TextBlock>
+						<TextBlock Text="Changes:"/>
+					</StackPanel>
+					<TreeView ItemsSource="{Binding StatusUnstaged}" BorderBrush="White" BorderThickness="2" IsVisible="{Binding !ChangesCollapsed}">
 						<TreeView.Styles>
 							<Style Selector="TreeViewItem">
 								<Setter Property="IsExpanded" Value="{Binding IsExpanded}" x:DataType="vm:GitViewModel+StatusNode"/>
@@ -57,7 +106,7 @@
 							<TreeDataTemplate DataType="vm:GitViewModel+StatusNode" ItemsSource="{Binding Children}">
 								<Grid ColumnDefinitions="*,Auto">
 									<Interaction.Behaviors>
-										<common:ControlDataContextDoubleClickBehavior Command="{Binding #ThisControl.DataContext.Staged_RowDoubleClickCommand}" />
+										<common:ControlDataContextDoubleClickBehavior Command="{Binding #ThisControl.DataContext.Unstaged_RowDoubleClickCommand}" />
 									</Interaction.Behaviors>
 									<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="{Binding Name}" Padding="0" Margin="0"/>
@@ -67,44 +116,31 @@
 										</StackPanel>
 									</StackPanel>
 									<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0 0 5 0">
-										<Button ToolTip.Tip="Unstage" Command="{Binding #ThisControl.DataContext.UnstageCommand}" CommandParameter="{Binding}">-</Button>
+										<Button ToolTip.Tip="Undo changes" Command="{Binding #ThisControl.DataContext.UndoChangesCommand}" CommandParameter="{Binding}">&lt;-</Button>
+										<Button ToolTip.Tip="Stage" Command="{Binding #ThisControl.DataContext.StageCommand}" CommandParameter="{Binding}">+</Button>
 									</StackPanel>
 								</Grid>
 							</TreeDataTemplate>
 						</TreeView.DataTemplates>
 					</TreeView>
-				</StackPanel>
 
-				<TextBlock Text="Changes:"/>
-			</StackPanel>
-
-			<TreeView Grid.Row="1" ItemsSource="{Binding StatusUnstaged}" BorderBrush="White" BorderThickness="2">
-				<TreeView.Styles>
-					<Style Selector="TreeViewItem">
-						<Setter Property="IsExpanded" Value="{Binding IsExpanded}" x:DataType="vm:GitViewModel+StatusNode"/>
-					</Style>
-				</TreeView.Styles>
-				<TreeView.DataTemplates>
-					<TreeDataTemplate DataType="vm:GitViewModel+StatusNode" ItemsSource="{Binding Children}">
-						<Grid ColumnDefinitions="*,Auto">
+					<StackPanel Orientation="Horizontal">
+						<TextBlock Text="{Binding StashesCollapsed, Converter={StaticResource ChangesCollapsedConverter}}" Margin="0 0 5 0" IsHitTestVisible="True">
 							<Interaction.Behaviors>
-								<common:ControlDataContextDoubleClickBehavior Command="{Binding #ThisControl.DataContext.Unstaged_RowDoubleClickCommand}" />
+								<common:ControlDataContextClickBehavior Command="{Binding StashesCollapseCommand}"/>
 							</Interaction.Behaviors>
-							<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-								<TextBlock Text="{Binding Name}" Padding="0" Margin="0"/>
-								<StackPanel Orientation="Horizontal" IsVisible="{Binding !!Status}">
-									<TextBlock Text=" - " Padding="0" Margin="0"/>
-									<TextBlock Text="{Binding Status}" Padding="0" Margin="0"/>
-								</StackPanel>
-							</StackPanel>
-							<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0 0 5 0">
-								<Button ToolTip.Tip="Undo changes" Command="{Binding #ThisControl.DataContext.UndoChangesCommand}" CommandParameter="{Binding}">&lt;-</Button>
-								<Button ToolTip.Tip="Stage" Command="{Binding #ThisControl.DataContext.StageCommand}" CommandParameter="{Binding}">+</Button>
-							</StackPanel>
-						</Grid>
-					</TreeDataTemplate>
-				</TreeView.DataTemplates>
-			</TreeView>
+						</TextBlock>
+						<TextBlock Text="Stashes:"/>
+					</StackPanel>
+					<TreeView ItemsSource="{Binding Stashes}" BorderBrush="White" BorderThickness="2" IsVisible="{Binding !StashesCollapsed}">
+						<TreeView.DataTemplates>
+							<TreeDataTemplate DataType="vm:IStash">
+								<TextBlock Text="{Binding Message}"/>
+							</TreeDataTemplate>
+						</TreeView.DataTemplates>
+					</TreeView>
+				</StackPanel>
+			</ScrollViewer>
 		</Grid>
 		<StackPanel IsVisible="{Binding !Repos.Count}">
 			<TextBlock Text="No repositories - add the solution to GIT repository"/>

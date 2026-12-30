@@ -21,12 +21,11 @@ namespace ATuimStudio.Extensions.Git
 		public ObservableCollection<TRepoNode> Repos { get; } = [];
 
 		[ObservableProperty]
-		TRepoNode? _selectedRepo;
-
+		public partial TRepoNode? SelectedRepo { get; set; }
 		public ObservableCollection<ViewModelBase.BranchNode> Branches { get; } = [];
 
 		[ObservableProperty]
-		ViewModelBase.BranchNode? _selectedBranch;
+		public partial ViewModelBase.BranchNode? SelectedBranch { get; set; }
 
 		[EditorBrowsable(EditorBrowsableState.Never)]
 #pragma warning disable CS8618
@@ -47,7 +46,7 @@ namespace ATuimStudio.Extensions.Git
 			_userOptionsManager = userOptionsManager;
 			_supportAllRepos = supportAllRepos;
 
-			_selectionsArePinned = _userOptionsManager.GetBool(UserOptionsCodes.ReposAndBranchesPinned);
+			SelectionsArePinned = _userOptionsManager.GetBool(UserOptionsCodes.ReposAndBranchesPinned);
 
 			_allRepos = CreateRepoNode(null!, "All", null!);
 
@@ -131,7 +130,7 @@ namespace ATuimStudio.Extensions.Git
 			Load(e.Solution);
 		}
 
-		void SolutionService_OnSolutionUnloaded(object? sender, SolutionUnloadedEventArgs e)
+		protected virtual void SolutionService_OnSolutionUnloaded(object? sender, SolutionUnloadedEventArgs e)
 		{
 			Repos.Clear();
 			SelectedRepo = null;
@@ -161,7 +160,7 @@ namespace ATuimStudio.Extensions.Git
 
 		#region Un/Pin selections
 		[ObservableProperty]
-		bool _selectionsArePinned;
+		public partial bool SelectionsArePinned { get; private set; }
 
 		void SetSelectionsArePinned(bool value)
 		{

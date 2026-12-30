@@ -6,6 +6,7 @@
 		bool IsRemoteAvailable { get; }
 		IBranch Head { get; }
 		IEnumerable<IBranch> GetBranches();
+		IEnumerable<IStash> GetStashes();
 		IEnumerable<IFileStatus> GetFilesStatus();
 		IEnumerable<ICommit> GetCommits(IBranch branch);
 		bool Checkout(IBranch branch);
@@ -14,6 +15,7 @@
 		void Unstage(string path);
 		string GetCurrentBranch();
 		ICommit Commit(string commitMessage, bool amend);
+		IStash Stash(string commitMessage);
 
 		void Fetch();
 		IMergeResult Pull();

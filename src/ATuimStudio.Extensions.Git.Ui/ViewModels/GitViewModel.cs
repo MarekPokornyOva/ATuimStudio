@@ -10,19 +10,28 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace ATuimStudio.Extensions.Git;
 
-public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
+public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeBase>
 {
 	public ObservableCollection<StatusNode> StatusUnstaged { get; } = [];
 	public ObservableCollection<StatusNode> StatusStaged { get; } = [];
 
 	[ObservableProperty]
-	public partial string? CommitMessage { get; private set; }
+	public partial string? CommitMessage { get; set; }
 
 	[ObservableProperty]
-	public partial bool Amend { get; private set; }
+	public partial bool Amend { get; set; }
 
 	[ObservableProperty]
 	public partial bool IsRemoteRepo { get; private set; }
+
+	[ObservableProperty]
+	public partial bool ChangesCollapsed { get; set; }
+	[ObservableProperty]
+	public partial bool StagedCollapsed { get; set; }
+	[ObservableProperty]
+	public partial bool StashesCollapsed { get; set; }
+
+	public ObservableCollection<IStash> Stashes { get; } = [];
 
 	readonly IDiskWatchService _diskWatchService;
 	readonly IDialogService _dialogService;
@@ -39,10 +48,15 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 		PostInitialize();
 	}
 
-	protected override void SelectedRepoChanged(RepoNode? value)
+	protected override void SelectedRepoChanged(ViewModelBase.RepoNodeBase? value)
 	{
 		RefreshStatus();
-		IsRemoteRepo = EnsureRepo(out ISourceRepository? repo) && repo.IsRemoteAvailable;
+		Stashes.Clear();
+		if (EnsureRepo(out ISourceRepository? repo))
+		{
+			IsRemoteRepo = repo.IsRemoteAvailable;
+			Stashes.AddRange(repo.GetStashes());
+		}
 	}
 
 	readonly Action<FileSystemEventArgs> _diskWatchHandler;
@@ -99,8 +113,8 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 	protected override void Dispose(bool disposing)
 	{
 		if (disposing)
-			foreach (RepoNode repoNode in Repos)
-				repoNode.WatchClient?.Dispose();
+			foreach (ViewModelBase.RepoNodeBase repoNode in Repos)
+				((RepoNode)repoNode).WatchClient?.Dispose();
 
 		base.Dispose(disposing);
 	}
@@ -112,6 +126,7 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 
 		StatusUnstaged.Clear();
 		StatusStaged.Clear();
+		Stashes.Clear();
 
 		if (selectedRepo == _allRepos)
 			foreach (ViewModelBase.RepoNodeBase repo in Repos.Skip(1))
@@ -126,6 +141,7 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 				(IEnumerable<StatusNode> unstaged, IEnumerable<StatusNode> staged) = BuildStatusesStructure(repository.GetFilesStatus(), repository);
 				StatusUnstaged.AddRange(unstaged);
 				StatusStaged.AddRange(staged);
+				Stashes.AddRange(repository.GetStashes());
 			}
 	}
 
@@ -134,6 +150,24 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 	{
 		statusNode.Repository.Checkout(null, statusNode.Path);
 		RefreshStatus();
+	}
+
+	[RelayCommand]
+	void ChangesCollapse()
+	{
+		ChangesCollapsed = !ChangesCollapsed;
+	}
+
+	[RelayCommand]
+	void StagedCollapse()
+	{
+		StagedCollapsed = !StagedCollapsed;
+	}
+
+	[RelayCommand]
+	void StashesCollapse()
+	{
+		StashesCollapsed = !StashesCollapsed;
 	}
 
 	[RelayCommand]
@@ -169,9 +203,9 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 
 	void Commit(bool stageAll)
 	{
-		if (SelectedRepo == null)
+		if (!EnsureRepo(out ISourceRepository? repo))
 			return;
-		ISourceRepository repo = SelectedRepo.Repository;
+
 		if (stageAll)
 			repo.Stage("*");
 		repo.Commit(CommitMessage ?? "", Amend);
@@ -181,14 +215,26 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 	}
 
 	[RelayCommand]
+	void StashAll()
+	{
+		if (!EnsureRepo(out ISourceRepository? repo))
+			return;
+
+		repo.Stash(CommitMessage ?? "");
+
+		CommitMessage = "";
+		RefreshStatus();
+	}
+
+	[RelayCommand]
 	void Checkout()
 	{
-		if (SelectedRepo == null || SelectedRepo == _allRepos)
+		if (!EnsureRepo(out ISourceRepository? repo))
 			return;
 		IBranch? b = SelectedBranch?.Branch;
 		if (b == null)
 			return;
-		if (!SelectedRepo.Repository.Checkout(b))
+		if (!repo.Checkout(b))
 		{
 			_dialogService.ShowMessage("Can't checkout the branch because of conflicts.");
 			return;
@@ -239,6 +285,13 @@ public sealed partial class GitViewModel : ViewModelBase<GitViewModel.RepoNode>
 	[RelayCommand]
 	void Unstaged_RowDoubleClick(StatusNode statusNode)
 		=> ShowChange(statusNode);
+
+	protected override void SolutionService_OnSolutionUnloaded(object? sender, SolutionUnloadedEventArgs e)
+	{
+		base.SolutionService_OnSolutionUnloaded(sender, e);
+
+		Stashes.Clear();
+	}
 
 	void ShowChange(StatusNode statusNode)
 	{
