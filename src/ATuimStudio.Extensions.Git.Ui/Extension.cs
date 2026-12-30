@@ -12,9 +12,11 @@ namespace ATuimStudio.Extensions.Git
 		const string IdGitChanges = "GitChanges";
 		const string IdGitRepository = "GitRepository";
 		internal const string IdCommitDetail = "GitCommitDetail";
+		internal const string IdStashDetail = "GitStashDetail";
 		readonly static Guid TypeGitChangesType = new Guid(0x746adff2, 0xf66e, 0x41c5, 0xb5, 0xde, 0x8a, 0x7, 0xa3, 0x1d, 0xa8, 0x73);
 		readonly static Guid TypeGitRepository = new Guid(0xb301b536, 0xbd20, 0x40a8, 0xbf, 0xf9, 0x14, 0xd7, 0x70, 0xfc, 0xa6, 0x48);
 		internal readonly static Guid TypeCommitDetail = new Guid(0x37ff7571, 0x9458, 0x4bf5, 0x92, 0x21, 0x9a, 0xa7, 0x93, 0x76, 0xc2, 0xb8);
+		internal readonly static Guid TypeStashDetail = new Guid(0x60e92145, 0xe78c, 0x49fa, 0xad, 0x29, 0x1f, 0x11, 0xca, 0x8b, 0xb1, 0xb1);
 
 		public override void RegisterCommand(ICommandRegistrator commandRegistrator)
 		{
@@ -63,6 +65,9 @@ namespace ATuimStudio.Extensions.Git
 			layoutWindowRegistrator.RegisterPaneFactory(TypeCommitDetail,
 				static sp => ActivatorUtilities.CreateInstance<CommitDetailViewModel>(sp),
 				static sp => new CommitDetailView());
+			layoutWindowRegistrator.RegisterPaneFactory(TypeStashDetail,
+				static sp => ActivatorUtilities.CreateInstance<StashDetailViewModel>(sp),
+				static sp => new StashDetailView());
 
 			layoutWindowRegistrator.RegisterParts(WellKnownLayoutConstants.LayoutBasic, static ctx =>
 				ctx.Layout.FindPanesContainer(WellKnownLayoutConstants.IdMainNavigation)

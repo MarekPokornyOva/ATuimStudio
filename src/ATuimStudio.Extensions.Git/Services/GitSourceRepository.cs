@@ -31,7 +31,7 @@ namespace ATuimStudio.Extensions.Git
 
 		public IEnumerable<IStash> GetStashes()
 			=> _repo.Stashes
-				.Select(static x => new StashItem(x));
+				.Select(x => new StashItem(this, x));
 
 		public string GetCurrentBranch()
 			=> _repo.Head.FriendlyName;
@@ -41,14 +41,12 @@ namespace ATuimStudio.Extensions.Git
 
 		public IEnumerable<ICommit> GetCommits(IBranch branch)
 		{
-			if (branch is not Branch b)
-				throw new InvalidOperationException("Invalid branch.");
-
+			Branch b = EnsureType(branch);
 			return CommitItem.MapCollection(this, _repo.Commits.QueryBy(new CommitFilter
 			{
 				SortBy = CommitSortStrategies.Topological,
 				IncludeReachableFrom = b.Raw
-			}), b.Raw);
+			}));
 		}
 
 		Branch? _head;
@@ -64,8 +62,7 @@ namespace ATuimStudio.Extensions.Git
 
 		public bool Checkout(IBranch branch)
 		{
-			if (branch is not Branch b)
-				throw new InvalidOperationException("Invalid implementation.");
+			Branch b = EnsureType(branch);
 			try
 			{
 				Commands.Checkout(_repo, b.Raw);
@@ -92,13 +89,36 @@ namespace ATuimStudio.Extensions.Git
 		public ICommit Commit(string message, bool amend)
 		{
 			LibGit2Sharp.Signature sig = CreateDefaultSignature();
-			return new CommitItem(this, _repo.Commit(message, sig, sig, new CommitOptions { AmendPreviousCommit = amend }), _repo.Head);
+			return new CommitItem(this, _repo.Commit(message, sig, sig, new CommitOptions { AmendPreviousCommit = amend }));
 		}
 
 		public IStash Stash(string commitMessage)
 		{
 			LibGit2Sharp.Signature sig = CreateDefaultSignature();
-			return new StashItem(_repo.Stashes.Add(sig, commitMessage, StashModifiers.IncludeUntracked));
+			return new StashItem(this, _repo.Stashes.Add(sig, commitMessage, StashModifiers.IncludeUntracked));
+		}
+
+		public void ApplyStash(IStash stash)
+			=> _repo.Stashes.Apply(StashIndex(stash));
+
+		public void PopStash(IStash stash)
+			=> _repo.Stashes.Pop(StashIndex(stash));
+
+		public void DropStash(IStash stash)
+			=> _repo.Stashes.Remove(StashIndex(stash));
+
+		int StashIndex(IStash stash)
+		{
+			string stashSha = EnsureType(stash).Raw.WorkTree.Sha;
+
+			int index = 0;
+			foreach (Stash item in _repo.Stashes)
+			{
+				if (CommitItem.EqualSha(item.WorkTree.Sha, stashSha))
+					return index;
+				index++;
+			}
+			throw new InvalidOperationException("Stash not found.");
 		}
 
 		readonly string[] _configUserParts = ["user", ""];
@@ -122,6 +142,22 @@ namespace ATuimStudio.Extensions.Git
 		{
 			(string name, string email) = GetDefaultIdentity();
 			return new LibGit2Sharp.Identity(name, email);
+		}
+
+		static Branch EnsureType(IBranch value)
+			=> EnsureType<IBranch, Branch>(value);
+
+		static CommitItem EnsureType(ICommit value)
+			=> EnsureType<ICommit, CommitItem>(value);
+
+		static StashItem EnsureType(IStash value)
+			=> EnsureType<IStash, StashItem>(value);
+
+		static TOut EnsureType<TIn, TOut>(TIn value) where TIn : class where TOut : TIn
+		{
+			if (value is not TOut res)
+				throw new InvalidOperationException("Invalid implementation.");
+			return res;
 		}
 
 		#region remote
@@ -198,9 +234,7 @@ namespace ATuimStudio.Extensions.Git
 
 		public Stream? GetFileContent(ICommit commit, string filepath)
 		{
-			if (commit is not CommitItem commitItem)
-				return null;
-			TreeEntry? entry = commitItem.Raw[filepath.Replace('\\', '/')];
+			TreeEntry? entry = EnsureType(commit).Raw[filepath.Replace('\\', '/')];
 			if (entry?.Target is not Blob committedBlob)
 				return null;
 			return committedBlob.GetContentStream();
@@ -259,7 +293,7 @@ namespace ATuimStudio.Extensions.Git
 			}
 
 			ICommit? _tip;
-			public ICommit Tip => _tip ??= new CommitItem(_repository, _raw.Tip, _raw);
+			public ICommit Tip => _tip ??= new CommitItem(_repository, _raw.Tip);
 
 			public bool Equals(IBranch? other)
 				=> other is Branch b && b._raw.CanonicalName.Equals(_raw.CanonicalName);
@@ -275,20 +309,18 @@ namespace ATuimStudio.Extensions.Git
 		{
 			readonly ISourceRepository _repository;
 			readonly LibGit2Sharp.Commit _raw;
-			readonly LibGit2Sharp.Branch _branch;
-			internal CommitItem(ISourceRepository repository, LibGit2Sharp.Commit raw, LibGit2Sharp.Branch branch)
+			internal CommitItem(ISourceRepository repository, LibGit2Sharp.Commit raw)
 			{
 				_repository = repository;
 				_raw = raw;
-				_branch = branch;
 			}
 
 			public ISourceRepository Repository => _repository;
 
 			internal LibGit2Sharp.Commit Raw => _raw;
 
-			internal static IEnumerable<ICommit> MapCollection(ISourceRepository repository, IEnumerable<Commit> commits, LibGit2Sharp.Branch branch)
-				=> commits.Select(x => new CommitItem(repository, x, branch));
+			internal static IEnumerable<ICommit> MapCollection(ISourceRepository repository, IEnumerable<Commit> commits)
+				=> commits.Select(x => new CommitItem(repository, x));
 
 			public bool Equals(ICommit? other)
 				=> other is CommitItem c && EqualSha(c._raw.Sha, _raw.Sha);
@@ -311,10 +343,11 @@ namespace ATuimStudio.Extensions.Git
 			ISignature? _author;
 			public ISignature Author => _author ??= new Signature(_raw.Author.Name, _raw.Author.Email);
 
-			public bool IsHead => Equal(_branch.Tip, _raw);
+			public bool IsHead(IBranch branch)
+				=> Equal(EnsureType(branch).Raw.Tip, _raw);
 
 			IReadOnlyList<ICommit>? _parents;
-			public IReadOnlyList<ICommit> Parents => _parents ??= [.. MapCollection(_repository, _raw.Parents, _branch)];
+			public IReadOnlyList<ICommit> Parents => _parents ??= [.. MapCollection(_repository, _raw.Parents)];
 		}
 
 		sealed record Signature(string Name, string Email) : ISignature;
@@ -345,15 +378,26 @@ namespace ATuimStudio.Extensions.Git
 
 		sealed class StashItem : IStash
 		{
+			readonly ISourceRepository _repository;
 			readonly Stash _raw;
-			public StashItem(Stash raw)
+			internal Stash Raw => _raw;
+			public StashItem(ISourceRepository repository, Stash raw)
 			{
+				_repository = repository;
 				_raw = raw;
 			}
 
-			public string Name => _raw.FriendlyName;
+			public ISourceRepository Repository => _repository;
 
+			public string Name => _raw.FriendlyName;
 			public string Message => _raw.WorkTree.MessageShort;
+
+			ICommit? _index;
+			public ICommit Index => _index ??= new CommitItem(_repository, _raw.Index);
+			ICommit? _workTree;
+			public ICommit WorkTree => _workTree ??= new CommitItem(_repository, _raw.WorkTree);
+			ICommit? _untracked;
+			public ICommit Untracked => _untracked ??= new CommitItem(_repository, _raw.Untracked);
 
 			public bool Equals(IStash? other)
 				=> other is StashItem s && CommitItem.EqualSha(_raw.WorkTree.Sha, s._raw.WorkTree.Sha);

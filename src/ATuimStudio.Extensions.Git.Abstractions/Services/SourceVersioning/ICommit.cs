@@ -7,7 +7,8 @@
 		DateTimeOffset When { get; }
 		ISignature Author { get; }
 		IReadOnlyList<ICommit> Parents { get; }
-		bool IsHead { get; }
 		ISourceRepository Repository { get; }
+
+		bool IsHead(IBranch branch);
 	}
 }

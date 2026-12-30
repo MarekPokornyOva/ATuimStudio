@@ -1,0 +1,51 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+			xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			xmlns:vm="using:ATuimStudio.Extensions.Git"
+			xmlns:ui="using:ATuimStudio.Extensions.Git"
+			xmlns:common="using:ATuimStudio.Common.Ui"
+			mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			x:Class="ATuimStudio.Extensions.Git.StashDetailView"
+			x:DataType="vm:StashDetailViewModel"
+			x:Name="ThisControl"
+			>
+	<Design.DataContext>
+		<vm:StashDetailViewModel />
+	</Design.DataContext>
+
+	<UserControl.Resources>
+		<ui:GitCommitTimeConverter x:Key="GitCommitTimeConverter"/>
+	</UserControl.Resources>
+
+	<Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
+		<TextBlock Grid.Row="2" Text="{Binding When, Converter={StaticResource GitCommitTimeConverter}}"/>
+		<TextBlock Grid.Row="3" Text="Message:"/>
+		<TextBox Grid.Row="4" Text="{Binding Message}" IsReadOnly="true"/>
+		<TextBlock Grid.Row="5" Text="Changes:"/>
+
+		<TreeView Grid.Row="6" ItemsSource="{Binding DiffTree}" BorderBrush="White" BorderThickness="2">
+			<TreeView.Styles>
+				<Style Selector="TreeViewItem">
+					<Setter Property="IsExpanded" Value="{Binding IsExpanded}" x:DataType="vm:StashDetailViewModel+DiffNode"/>
+				</Style>
+			</TreeView.Styles>
+			<TreeView.DataTemplates>
+				<TreeDataTemplate DataType="vm:StashDetailViewModel+DiffNode" ItemsSource="{Binding Children}">
+					<Grid ColumnDefinitions="*,Auto">
+						<Interaction.Behaviors>
+							<common:ControlDataContextClickBehavior Command="{Binding #ThisControl.DataContext.RowClickCommand}" />
+						</Interaction.Behaviors>
+						<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+							<TextBlock Text="{Binding Name}" Padding="0" Margin="0"/>
+							<StackPanel Orientation="Horizontal">
+								<TextBlock Text=" - " Padding="0" Margin="0"/>
+								<TextBlock Text="{Binding CommitDiffItem.Change}" Padding="0" Margin="0"/>
+							</StackPanel>
+						</StackPanel>
+					</Grid>
+				</TreeDataTemplate>
+			</TreeView.DataTemplates>
+		</TreeView>
+	</Grid>
+</UserControl>

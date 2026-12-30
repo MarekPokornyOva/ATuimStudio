@@ -37,12 +37,16 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 	readonly IDialogService _dialogService;
 	readonly ITextDiffView _textDiffView;
 	readonly IUiDocumentService _uiDocumentService;
-	public GitViewModel(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IDiskWatchService diskWatchService, IUserOptionsManager userOptionsManager, IDialogService dialogService, ITextDiffView textDiffView, IUiDocumentService uiDocumentService) : base(sourceRepositoryFactory, solutionService, userOptionsManager, true)
+	readonly IUiWindowService _uiWindowService;
+	readonly IPub<IGitStashForDetailRequest> _pubGitStashForDetailRequest;
+	public GitViewModel(ISourceRepositoryFactory sourceRepositoryFactory, ISolutionService solutionService, IDiskWatchService diskWatchService, IUserOptionsManager userOptionsManager, IDialogService dialogService, ITextDiffView textDiffView, IUiDocumentService uiDocumentService, IUiWindowService uiWindowService, IPub<IGitStashForDetailRequest> pubGitStashForDetailRequest) : base(sourceRepositoryFactory, solutionService, userOptionsManager, true)
 	{
 		_diskWatchService = diskWatchService;
 		_dialogService = dialogService;
 		_textDiffView = textDiffView;
 		_uiDocumentService = uiDocumentService;
+		_uiWindowService = uiWindowService;
+		_pubGitStashForDetailRequest = pubGitStashForDetailRequest;
 		_diskWatchHandler = new DebouncingHandler(DiskContentChanged, 100).Handle;
 
 		PostInitialize();
@@ -227,6 +231,34 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 	}
 
 	[RelayCommand]
+	void StashViewChanges(IStash stash)
+	{
+		_uiWindowService.OpenPane(Extension.TypeStashDetail, WellKnownLayoutConstants.IdMainNavigation, string.Concat(Extension.IdStashDetail, stash.WorkTree.Sha), "Stash detail")
+			?.ContinueWith(_ => _pubGitStashForDetailRequest.Raise(new GitStashForDetailRequest(stash)));
+	}
+
+	[RelayCommand]
+	void StashApply(IStash stash)
+	{
+		if (EnsureRepo(out ISourceRepository? repo))
+			repo.ApplyStash(stash);
+	}
+
+	[RelayCommand]
+	void StashPop(IStash stash)
+	{
+		if (EnsureRepo(out ISourceRepository? repo))
+			repo.PopStash(stash);
+	}
+
+	[RelayCommand]
+	void StashDrop(IStash stash)
+	{
+		if (EnsureRepo(out ISourceRepository? repo))
+			repo.DropStash(stash);
+	}
+
+	[RelayCommand]
 	void Checkout()
 	{
 		if (!EnsureRepo(out ISourceRepository? repo))
@@ -355,4 +387,6 @@ public sealed partial class GitViewModel : ViewModelBase<ViewModelBase.RepoNodeB
 		if (diff.Left != null || diff.Right != null)
 			_textDiffView.ShowDiff(statusNode.Name, new TextInfo(diff.Left ?? ""), new TextInfo(diff.Right ?? ""));
 	}
+
+	record GitStashForDetailRequest(IStash Stash) : IGitStashForDetailRequest;
 }

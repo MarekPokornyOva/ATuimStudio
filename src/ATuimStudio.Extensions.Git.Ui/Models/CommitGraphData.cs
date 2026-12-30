@@ -12,7 +12,7 @@ namespace ATuimStudio.Extensions.Git.Models
 
 		public ICommit Source { get; }
 		public string SHA => Source.Sha;
-		public bool IsCurrentHead => Source.IsHead;
+		public bool IsCurrentHead => Source.IsHead(Source.Repository.Head);
 
 		IReadOnlyList<GraphCommit>? _parents;
 		public IReadOnlyList<GraphCommit> Parents => _parents ??= [.. Source.Parents.Select(static x => new GraphCommit(x))];

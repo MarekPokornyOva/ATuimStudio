@@ -25,6 +25,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <Compile Update="Views\StashDetailView.axaml.cs">
+	    <DependentUpon>StashDetailView.axaml</DependentUpon>
+	  </Compile>
 	  <Compile Update="Views\CommitDetailView.axaml.cs">
 	    <DependentUpon>CommitDetailView.axaml</DependentUpon>
 	  </Compile>

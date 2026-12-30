@@ -16,6 +16,9 @@
 		string GetCurrentBranch();
 		ICommit Commit(string commitMessage, bool amend);
 		IStash Stash(string commitMessage);
+		void ApplyStash(IStash stash);
+		void PopStash(IStash stash);
+		void DropStash(IStash stash);
 
 		void Fetch();
 		IMergeResult Pull();

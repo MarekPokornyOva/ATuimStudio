@@ -133,6 +133,18 @@
 						<TextBlock Text="Stashes:"/>
 					</StackPanel>
 					<TreeView ItemsSource="{Binding Stashes}" BorderBrush="White" BorderThickness="2" IsVisible="{Binding !StashesCollapsed}">
+						<TreeView.Styles>
+							<Style Selector="TreeViewItem">
+								<Setter Property="ContextMenu">
+									<ContextMenu>
+										<MenuItem Header="View changes" Command="{Binding #ThisControl.DataContext.StashViewChangesCommand}" CommandParameter="{Binding}"/>
+										<MenuItem Header="Apply" Command="{Binding #ThisControl.DataContext.StashApplyCommand}" CommandParameter="{Binding}"/>
+										<MenuItem Header="Pop" Command="{Binding #ThisControl.DataContext.StashPopCommand}" CommandParameter="{Binding}"/>
+										<MenuItem Header="Drop" Command="{Binding #ThisControl.DataContext.StashDropCommand}" CommandParameter="{Binding}"/>
+									</ContextMenu>
+								</Setter>
+							</Style>
+						</TreeView.Styles>
 						<TreeView.DataTemplates>
 							<TreeDataTemplate DataType="vm:IStash">
 								<TextBlock Text="{Binding Message}"/>

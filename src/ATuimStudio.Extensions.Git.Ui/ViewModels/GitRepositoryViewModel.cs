@@ -87,7 +87,7 @@ namespace ATuimStudio.Extensions.Git
 		[RelayCommand]
 		void Commit_RowDoubleClick(ICommit commit)
 		{
-			_uiWindowService.OpenPane(Extension.TypeCommitDetail, WellKnownLayoutConstants.IdMainNavigation, Extension.IdCommitDetail, "Commit detail")
+			_uiWindowService.OpenPane(Extension.TypeCommitDetail, WellKnownLayoutConstants.IdMainNavigation, string.Concat(Extension.IdCommitDetail, commit.Sha), "Commit detail")
 				?.ContinueWith(_ => _pubGitCommitForDetailRequest.Raise(new GitCommitForDetailRequest(commit)));
 		}
 
